@@ -15,6 +15,11 @@
 # https://github.com/h5py/h5py/issues/2850
 {% set tests_to_skip = tests_to_skip + " or test_ros3" %}  # [win]
 
+# pytest-mpi's mpi_file_name fixture creates filenames invalid on Windows.
+# The separate two-rank test_mpi.py test covers MPI-IO.
+# Need https://github.com/aragilar/pytest-mpi/pull/55 to fix filename issue on Windows
+{% set tests_to_skip = tests_to_skip + " or TestMPI" %}  # [win and mpi == 'impi']
+
 {% set mpi_pytest_flag = "" %}
 {% set mpi_pytest_flag = "--with-mpi" %}  # [mpi != 'nompi']
 
@@ -80,6 +85,8 @@ requirements:
     - hdf5
 
 test:
+  files:
+    - test_mpi.py  # [win and mpi == 'impi']
   imports:
     - h5py
     - h5py._conv
@@ -112,6 +119,9 @@ test:
     - pip check
     - python -c "import h5py; assert not h5py.get_config().mpi"  # [mpi == 'nompi']
     - python -c "import h5py; assert h5py.get_config().mpi"      # [mpi != 'nompi']
+    # Remove when https://github.com/aragilar/pytest-mpi/pull/55 is merged/released
+    # This is needed because pytest-mpi's mpi_file_name fixture creates filenames invalid on Windows
+    - mpiexec -n 2 python test_mpi.py  # [win and mpi == 'impi']
     - python -m pytest --pyargs h5py {{ mpi_pytest_flag }} -k "not ({{ tests_to_skip }})"
   requires:
     - pip
