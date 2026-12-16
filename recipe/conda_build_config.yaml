@@ -2,3 +2,4 @@ mpi:
   - nompi
   - mpich  # [not win]
   - openmpi  # [not win]
+  - impi  # [win]
