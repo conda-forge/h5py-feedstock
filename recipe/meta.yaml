@@ -1,5 +1,5 @@
 {% set version = "3.16.0" %}
-{% set build = 5 %}
+{% set build = 6 %}
 
 # mpi must be defined for conda-smithy lint
 {% set mpi = mpi or 'nompi' %}
@@ -15,6 +15,11 @@
 # https://github.com/h5py/h5py/issues/2850
 {% set tests_to_skip = tests_to_skip + " or test_ros3" %}  # [win]
 
+# pytest-mpi's mpi_file_name fixture creates filenames invalid on Windows.
+# The separate two-rank test_mpi.py test covers MPI-IO.
+# Need https://github.com/aragilar/pytest-mpi/pull/55 to fix filename issue on Windows
+{% set tests_to_skip = tests_to_skip + " or TestMPI" %}  # [win and mpi == 'impi']
+
 {% set mpi_pytest_flag = "" %}
 {% set mpi_pytest_flag = "--with-mpi" %}  # [mpi != 'nompi']
 
@@ -29,9 +34,12 @@ source:
     # https://github.com/conda-forge/hdf5-feedstock/pull/319
     # https://github.com/h5py/h5py/pull/2955
     - 2955-dont-warn-hdf5-new-version.patch
+    # Remove when the h5py release includes https://github.com/h5py/h5py/pull/3048.
+    - windows-impi-link.patch
 
 build:
   number: {{ build }}
+  skip: {{ (hdf5 | string).split('.')[0] | int < 2 }}  # [win and mpi != 'nompi']
   # add build string so packages can depend on
   # mpi or nompi variants
   # dependencies:
@@ -58,7 +66,8 @@ requirements:
     - pip
     - setuptools
     - numpy
-    - {{ mpi }}  # [mpi != 'nompi']
+    - {{ mpi }}  # [mpi != 'nompi' and mpi != 'impi']
+    - impi-devel  # [mpi == 'impi']
     - mpi4py >=3.0  # [mpi != 'nompi']
     # need to list hdf5 twice to get version pinning from conda_build_config
     # and build pinning from {{ mpi_prefix }}
@@ -69,12 +78,15 @@ requirements:
   run:
     - python
     - cached-property
-    - {{ mpi }}  # [mpi != 'nompi']
+    - {{ mpi }}  # [mpi != 'nompi' and mpi != 'impi']
+    - impi_rt  # [mpi == 'impi']
     - mpi4py >=3.0  # [mpi != 'nompi']
     # hdf5 >=1.10.4 has run_exports
     - hdf5
 
 test:
+  files:
+    - test_mpi.py  # [win and mpi == 'impi']
   imports:
     - h5py
     - h5py._conv
@@ -107,6 +119,9 @@ test:
     - pip check
     - python -c "import h5py; assert not h5py.get_config().mpi"  # [mpi == 'nompi']
     - python -c "import h5py; assert h5py.get_config().mpi"      # [mpi != 'nompi']
+    # Remove when https://github.com/aragilar/pytest-mpi/pull/55 is merged/released
+    # This is needed because pytest-mpi's mpi_file_name fixture creates filenames invalid on Windows
+    - mpiexec -n 2 python test_mpi.py  # [win and mpi == 'impi']
     - python -m pytest --pyargs h5py {{ mpi_pytest_flag }} -k "not ({{ tests_to_skip }})"
   requires:
     - pip
