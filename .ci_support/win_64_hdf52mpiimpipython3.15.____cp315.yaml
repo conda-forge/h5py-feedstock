@@ -10,8 +10,10 @@ channel_targets:
 - conda-forge main
 hdf5:
 - '2'
+impi_devel:
+- 2021.19.0
 mpi:
-- nompi
+- impi
 mpich:
 - '5'
 numpy:
@@ -23,6 +25,6 @@ pin_run_as_build:
     min_pin: x.x
     max_pin: x.x
 python:
-- 3.11.* *_cpython
+- 3.15.* *_cp315
 target_platform:
 - win-64

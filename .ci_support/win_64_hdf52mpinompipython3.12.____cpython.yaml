@@ -9,7 +9,9 @@ channel_sources:
 channel_targets:
 - conda-forge main
 hdf5:
-- 1.14.6
+- '2'
+impi_devel:
+- 2021.19.0
 mpi:
 - nompi
 mpich:
